@@ -1,0 +1,17 @@
+{
+  "name": "diff-action",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "@lockfiles/diff": "^0.2.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0"
+  }
+}

@@ -1,0 +1,54 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Change the lockfile
+        run: cp test/fixtures/after/package-lock.json test/fixtures/before/package-lock.json
+      - id: changed
+        uses: ./
+        with:
+          working-directory: test/fixtures/before
+          base: HEAD
+          comment: false
+      - name: Expect changes
+        env:
+          CHANGED: ${{ steps.changed.outputs.changed }}
+        run: test "$CHANGED" = true
+      - id: unchanged
+        uses: ./
+        with:
+          working-directory: test/fixtures/after
+          base: HEAD
+          comment: false
+      - name: Expect no changes
+        env:
+          CHANGED: ${{ steps.unchanged.outputs.changed }}
+        run: test "$CHANGED" = false

@@ -1,0 +1,68 @@
+name: Lockfile Diff
+description: Comment the dependency changes of a pull request. Works with npm, pnpm, yarn and bun lockfiles.
+
+branding:
+  icon: git-pull-request
+  color: blue
+
+inputs:
+  base:
+    description: Git revision to compare with. Defaults to the base of the pull request.
+    default: ''
+  working-directory:
+    description: Folder to start looking for the lockfile in.
+    default: .
+  comment:
+    description: Write the report as a comment on the pull request.
+    default: 'true'
+  fail-on-change:
+    description: Fail the job when the lockfile has changes.
+    default: 'false'
+  version:
+    description: Version of @lockfiles/diff to use.
+    default: latest
+  github-token:
+    description: Token to write the pull request comment with.
+    default: ${{ github.token }}
+
+outputs:
+  changed:
+    description: Is true when the lockfile has changes, otherwise false.
+    value: ${{ steps.compare.outputs.changed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install @lockfiles/diff
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: npm install --prefix "$RUNNER_TEMP/lockfiles-diff" --ignore-scripts --no-audit --no-fund --loglevel=error "@lockfiles/diff@$VERSION"
+
+    - name: Compare the lockfile
+      id: compare
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        DIFF_PACKAGE: ${{ runner.temp }}/lockfiles-diff/node_modules/@lockfiles/diff
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: node "$GITHUB_ACTION_PATH/src/compare.mjs"
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request
+      shell: bash
+      env:
+        CHANGED: ${{ steps.compare.outputs.changed }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPORT_FILE: ${{ steps.compare.outputs.report-file }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: node "$GITHUB_ACTION_PATH/src/comment.mjs"
+
+    - name: Fail on changes
+      if: inputs.fail-on-change == 'true' && steps.compare.outputs.changed == 'true'
+      shell: bash
+      run: |
+        echo '::error::The lockfile has changes. The report is in the job summary.'
+        exit 1
